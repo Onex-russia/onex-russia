@@ -286,11 +286,27 @@ async function loadApplications(){
   box.appendChild(div);
  });
 }
+
 async function reviewApplication(id,status){
- if(currentProfile?.role!=='owner')return msg('Нет прав.');
- 
+  if(!currentUser) return msg('Войди в аккаунт.');
+  await refreshUser();
+
+  if(currentProfile?.role!=='owner') return msg('Нет прав.');
+
+  const {error}=await db
+    .from('applications')
+    .update({status:status})
+    .eq('id',id);
+
+  if(error) return msg('Ошибка: '+error.message);
+
+  msg('Статус заявки изменён.');
+  await loadApplications();
+}
+
 db.auth.onAuthStateChange(()=>{refreshUser()});
 refreshUser();
+ 
 </script>
 </body>
 </html>
