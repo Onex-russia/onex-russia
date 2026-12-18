@@ -266,7 +266,7 @@ async function loadApplications(){
  const box=document.getElementById('ownerApplications');
  if(!currentUser){box.textContent='Войди в аккаунт владельца.';return}
  await refreshUser();
- if(!['owner','admin'].includes(currentProfile?.role)){box.textContent='Доступ запрещён.';return}
+ if(currentProfile?.role!=='owner'){box.textContent='Доступ запрещён.';return}
  const {data,error}=await db.from('applications').select('*').order('created_at',{ascending:false});
  if(error){box.textContent='Ошибка: '+error.message;return}
  box.innerHTML='';
@@ -279,34 +279,18 @@ async function loadApplications(){
    b.textContent={approved:'Одобрить',rejected:'Отклонить',revision:'На доработку'}[status];
    b.onclick=()=>reviewApplication(a.id,status);
    div.appendChild(b);
-  });const {error}=await db.from('applications').update({status}).eq('id',id);
- if(error)return msg('Ошибка изменения заявки: '+error.message);
- msg('Статус заявки изменён.');loadApplications();
-}
+  });
   box.appendChild(div);
  });
 }
-
 async function reviewApplication(id,status){
-  if(!currentUser) return msg('Войди в аккаунт.');
-  await refreshUser();
-
-  if(currentProfile?.role!=='owner') return msg('Нет прав.');
-
-  const {error}=await db
-    .from('applications')
-    .update({status:status})
-    .eq('id',id);
-
-  if(error) return msg('Ошибка: '+error.message);
-
-  msg('Статус заявки изменён.');
-  await loadApplications();
+ if(currentProfile?.role!=='owner')return msg('Нет прав.');
+ const {error}=await db.from('applications').update({status}).eq('id',id);
+ if(error)return msg('Ошибка изменения заявки: '+error.message);
+ msg('Статус заявки изменён.');loadApplications();
 }
-
 db.auth.onAuthStateChange(()=>{refreshUser()});
 refreshUser();
- 
 </script>
 </body>
 </html>
