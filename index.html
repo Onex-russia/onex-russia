@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ONEX RUSSIA</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0d111b;color:white;font-family:Arial}
+header{padding:25px;text-align:center;background:#171e30;border-bottom:2px solid #687cff}
+h1{color:#8295ff;margin:0}
+nav{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;padding:15px}
+button{background:#6578ed;color:white;border:0;padding:12px;border-radius:8px;margin:3px}
+main{max-width:850px;margin:auto;padding:15px}
+.card{background:#192236;padding:18px;border-radius:12px;margin-bottom:14px}
+input,textarea,select{width:100%;padding:12px;margin:7px 0;background:#0d1422;color:white;border:1px solid #3b4967;border-radius:7px}
+textarea{min-height:100px}
+.hidden{display:none}
+.topic{background:#222e46;padding:14px;margin:10px 0;border-radius:9px}
+</style>
+</head>
+<body>
+<header>
+<h1>ONEX RUSSIA</h1>
+<p>Официальный игровой форум</p>
+</header>
+<nav>
+<button onclick="show('home')">Главная</button>
+<button onclick="show('topics')">Темы</button>
+<button onclick="show('newtopic')">Создать тему</button>
+<button onclick="show('application')">Заявки</button>
+<button onclick="show('account')">Аккаунт</button>
+<button onclick="show('owner')">Панель владельца</button>
+</nav>
+<main>
+<section id="home" class="card">
+<h2>Добро пожаловать на ONEX RUSSIA!</h2>
+<p>Новости, организации, администрация, жалобы и игровое сообщество.</p>
+</section>
+<section id="account" class="card hidden">
+<h2>Аккаунт</h2>
+<input id="email" type="email" placeholder="Электронная почта">
+<input id="password" type="password" placeholder="Пароль">
+<input id="nickname" placeholder="Игровой NickName">
+<button onclick="register()">Регистрация</button>
+<button onclick="login()">Войти</button>
+<button onclick="logout()">Выйти</button>
+<p id="accountMsg"></p>
+</section>
+<section id="topics" class="hidden">
+<h2>Темы форума</h2><div id="topicList"></div>
+</section>
+<section id="newtopic" class="card hidden">
+<h2>Новая тема</h2>
+<input id="topicTitle" placeholder="Название">
+<select id="topicCategory">
+<option>Новости</option><option>Госорганизации</option>
+<option>Администрация</option><option>Медиа</option>
+<option>Жалобы и поддержка</option><option>Сообщество</option>
+</select>
+<textarea id="topicContent" placeholder="Текст публикации"></textarea>
+<button onclick="createTopic()">Опубликовать</button>
+<p id="topicMsg"></p>
+</section>
+<section id="application" class="card hidden">
+<h2>Заявка в команду</h2>
+<input id="appNick" placeholder="Игровой NickName">
+<select id="appPosition">
+<option>Администратор</option><option>Модератор</option>
+<option>Медиа-команда</option><option>Лидер организации</option>
+<option>Старший состав</option>
+</select>
+<textarea id="appExperience" placeholder="Игровой опыт"></textarea>
+<textarea id="appReason" placeholder="Почему хотите вступить?"></textarea>
+<button onclick="sendApplication()">Отправить</button>
+<p id="appMsg"></p>
+</section>
+<section id="owner" class="card hidden">
+<h2>Панель владельца</h2>
+<div id="ownerList">Загрузка...</div>
+</section>
+</main>
+<script>
+const URL="https://xqgbzffinaxlxdtivnqj.supabase.co";
+const KEY="sb_publishable_I-COG2MRQhL76sY0Nma87w_hMXNvdgl";
+const db=supabase.createClient(URL,KEY);
+let current=null,profile=null;
+
+function show(id){
+document.querySelectorAll("main section").forEach(x=>x.classList.add("hidden"));
+document.getElementById(id).classList.remove("hidden");
+if(id==="topics")loadTopics();
+if(id==="owner")loadApplications();
+}
+
+async function register(){
+let email=document.getElementById("email").value;
+let password=document.getElementById("password").value;
+let nickname=document.getElementById("nickname").value.trim();
+if(!nickname)return alert("Введи игровой NickName");
+let r=await db.auth.signUp({email,password});
+if(r.error)return alert(r.error.message);
+if(r.data.user){
+let p=await db.from("profiles").insert({id:r.data.user.id,nickname,role:"player"});
+if(p.error)return alert(p.error.message);
+}
+alert("Регистрация отправлена. Проверь почту, если требуется подтверждение.");
+}
+
+async function login(){
+let r=await db.auth.signInWithPassword({
+email:document.getElementById("email").value,
+password:document.getElementById("password").value
+});
+if(r.error)return alert(r.error.message);
+await getProfile();
+alert("Вход выполнен");
+}
+
+async function logout(){
+await db.auth.signOut();
+current=null;profile=null;
+alert("Вы вышли");
+}
+
+async function getProfile(){
+let r=await db.auth.getUser();
+current=r.data.user;
+if(current){
+let p=await db.from("profiles").select("*").eq("id",current.id).single();
+profile=p.data;
+}
+}
+
+async function createTopic(){
+await getProfile();
+if(!current)return alert("Сначала войди");
+let r=await db.from("topics").insert({
+author_id:current.id,
+title:document.getElementById("topicTitle").value,
+category:document.getElementById("topicCategory").value,
+content:document.getElementById("topicContent").value
+});
+if(r.error)return alert(r.error.message);
+document.getElementById("topicMsg").textContent="Тема опубликована";
+}
+
+async function loadTopics(){
+let r=await db.from("topics").select("*").order("created_at",{ascending:false});
+let list=document.getElementById("topicList");
+list.innerHTML="";
+if(r.error){list.textContent=r.error.message;return}
+r.data.forEach(t=>{
+let d=document.createElement("div");d.className="topic";
+let h=document.createElement("h3");h.textContent=t.title;
+let c=document.createElement("p");c.textContent=t.category;
+let p=document.createElement("p");p.textContent=t.content;
+d.append(h,c,p);list.append(d);
+});
+}
+
+async function sendApplication(){
+await getProfile();
+if(!current)return alert("Сначала войди");
+let r=await db.from("applications").insert({
+user_id:current.id,
+nickname:document.getElementById("appNick").value,
+position:document.getElementById("appPosition").value,
+experience:document.getElementById("appExperience").value,
+reason:document.getElementById("appReason").value
+});
+if(r.error)return alert(r.error.message);
+document.getElementById("appMsg").textContent="Заявка отправлена";
+}
+
+async function loadApplications(){
+await getProfile();
+let list=document.getElementById("ownerList");
+if(!profile||profile.role!=="owner"){
+list.textContent="Доступ только владельцу";
+return;
+}
+let r=await db.from("applications").select("*").order("created_at",{ascending:false});
+list.innerHTML="";
+if(r.error){list.textContent=r.error.message;return}
+r.data.forEach(a=>{
+let d=document.createElement("div");d.className="topic";
+let h=document.createElement("h3");
+h.textContent=a.nickname+" — "+a.position;
+let p=document.createElement("p");
+p.textContent=a.experience+" "+a.reason;
+let s=document.createElement("p");s.textContent="Статус: "+a.status;
+d.append(h,p,s);
+["approved","rejected","revision"].forEach(status=>{
+let b=document.createElement("button");
+b.textContent=status==="approved"?"Принять":status==="rejected"?"Отклонить":"На доработку";
+b.onclick=async()=>{
+let u=await db.from("applications").update({status}).eq("id",a.id);
+if(u.error)alert(u.error.message);else loadApplications();
+};
+d.append(b);
+});
+list.append(d);
+});
+}
+
+db.auth.onAuthStateChange(()=>getProfile());
+getProfile();
+</script>
+</body>
+  </html>
